@@ -23,8 +23,3 @@ python3 main.py
 - **Toggle outer walls:** use the **Outer walls** toggle to show or hide the four room boundary walls. When hidden, the LiDAR scan also ignores those boundaries.
 - **Move the sensor:** while playing, move the mouse.
 - **Reset:** clears user-created walls and the selected target.
-
-The distance is a simulated 2-D line-of-sight range, not a measurement from physical LiDAR hardware. The scale maps the room width to 500 metres, matching the original visualizer's graph convention.
-
-## Browser version
-Open `index.html` in a browser. The additions in this update apply to the Python version.
