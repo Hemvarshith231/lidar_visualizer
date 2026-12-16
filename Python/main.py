@@ -6,7 +6,7 @@ Controls:
   Middle click near a wall: select it as the range-measurement target.
   Right click: cancel wall drawing / clear target.
   Play: start/stop scanning; move the mouse to move the sensor.
-  Blue rays toggle: show the captured return path from each hit to the sensor.
+  Captured rays toggle: show the return path from each hit to the sensor.
 """
 import math
 import pygame
@@ -61,6 +61,11 @@ def draw_text(text, x, y, color=WHITE, target=None, font_obj=font):
     if target is None:
         target = surface
     target.blit(font_obj.render(str(text), True, color), (int(x), int(y)))
+
+def ray_color_for_distance(distance_px, range_px):
+    """Blend from white at maximum range to red at a nearby obstacle."""
+    proximity = 1.0 - max(0.0, min(1.0, distance_px / max(1.0, range_px)))
+    return tuple(int(WHITE[i] + (RED[i] - WHITE[i]) * proximity) for i in range(3))
 
 def distance_point_to_segment(point, a, b):
     px, py = point
@@ -127,7 +132,7 @@ def draw_controls():
 add_boundaries()
 reset_button = Button(size[0] - 205, 12, 88, 28, "Reset", RED)
 play_button = Button(size[0] - 108, 12, 88, 28, "Play", GREEN)
-return_button = Button(size[0] - 205, 49, 185, 28, "Blue return rays: OFF", BLUE)
+return_button = Button(size[0] - 205, 49, 185, 28, "Captured rays: OFF", BLUE)
 angle_label = font.render("Angle step (deg):", True, WHITE)
 range_label = font.render("Max range (m):", True, WHITE)
 angle_box = InputBox(165, 12, 55, 30, "3")
@@ -169,7 +174,7 @@ while running:
                     play_button.color = YELLOW if play else GREEN
                 elif return_button.clicked(pos):
                     show_return_rays = not show_return_rays
-                    return_button.text = "Blue return rays: ON" if show_return_rays else "Blue return rays: OFF"
+                    return_button.text = "Captured rays: ON" if show_return_rays else "Captured rays: OFF"
                 elif not play:
                     # Ignore clicks inside the two text-entry boxes.
                     if not any(box.rect.collidepoint(pos) for box in input_boxes):
@@ -228,7 +233,9 @@ while running:
         pygame.draw.circle(surface, GREEN, sensor_pos, 7)
         for result in rays:
             hit_point = result["point"]
-            pygame.draw.line(surface, WHITE, sensor_pos, hit_point, 1)
+            ray_distance = result["distance_px"] if result["hit"] else range_px
+            ray_color = ray_color_for_distance(ray_distance, range_px)
+            pygame.draw.line(surface, ray_color, sensor_pos, hit_point, 1)
             if result["hit"]:
                 # Bright collision marker makes every captured point visible.
                 pygame.draw.circle(surface, RED, (round(hit_point[0]), round(hit_point[1])), HIT_RADIUS)
