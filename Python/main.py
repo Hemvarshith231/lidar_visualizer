@@ -1,291 +1,258 @@
 #!/usr/bin/env python3
+"""Interactive 2-D LiDAR / ray-casting visualizer.
 
-import pygame
-from classes import Wall, Button, Ray,InputBox
+Controls:
+  Left click twice: draw a wall (while stopped).
+  Middle click near a wall: select it as the range-measurement target.
+  Right click: cancel wall drawing / clear target.
+  Play: start/stop scanning; move the mouse to move the sensor.
+  Blue rays toggle: show the captured return path from each hit to the sensor.
+"""
 import math
+import pygame
+from classes import Wall, Button, InputBox
 
-# --- CUSTOMIZABLE VARIABLES ---
+# --- Configuration ---
+BOUNDARY_SPACING = 30
+WALL_THICKNESS = 2
+ROOM_WIDTH_METRES = 500.0
+HIT_RADIUS = 4
+SELECT_TOLERANCE = 12
 
-wall_thicknes = 2
-boundarySpacing = 30
-# ------------------------------
-
-
-# Setup
 pygame.init()
-size = (800, 800)
-menuSize = (90, 80)
+size = (900, 760)
 surface = pygame.display.set_mode(size, pygame.RESIZABLE)
-menuSurface = pygame.Surface(menuSize)
-pygame.display.set_caption("Rays")
+pygame.display.set_caption("2D LiDAR Visualizer")
+clock = pygame.time.Clock()
 font = pygame.font.SysFont("monospace", 15)
-active = False
-active2 = False
-text = ''
-done = False
+small_font = pygame.font.SysFont("monospace", 13)
 
-# Colors
-WHITE = (255, 255, 255)
-BLACK = (0, 0, 0)
-RED = (255, 50, 50)
-YELLOW = (255, 255, 0)
-GREEN = (0, 255, 50)
-SNOW = (255,250,250)
+WHITE = (245, 245, 245)
+BLACK = (12, 14, 18)
+RED = (255, 75, 75)
+YELLOW = (255, 220, 70)
+GREEN = (90, 220, 120)
+BLUE = (65, 150, 255)
+GREY = (145, 155, 170)
+PANEL = (35, 40, 48)
 
-# Game variables
 walls = []
 rays = []
 drawing = False
 wall_starting_pos = (0, 0)
 play = False
-carryOn = True
-clock = pygame.time.Clock()
-givenangle = 3
-prev = False
+show_return_rays = False
+selected_wall = None
+given_angle = 3
+max_range_metres = 250.0
+sensor_pos = (size[0] // 2, size[1] // 2)
 
-# --- INITIAL SETUP ---
+def add_boundaries():
+    left, top = BOUNDARY_SPACING, BOUNDARY_SPACING
+    right, bottom = size[0] - BOUNDARY_SPACING, size[1] - BOUNDARY_SPACING
+    walls.extend([
+        Wall((left, top), (right, top)),
+        Wall((left, top), (left, bottom)),
+        Wall((left, bottom), (right, bottom)),
+        Wall((right, bottom), (right, top)),
+    ])
 
-# Buttons
-resetButton = Button(size[0]-menuSize[0]+10,10, 70, 25, 'Reset', RED)
-playButton = Button(size[0]-menuSize[0]+10, resetButton.y+10+resetButton.height, 70, 25, 'Play', GREEN)
+def draw_text(text, x, y, color=WHITE, target=surface, font_obj=font):
+    target.blit(font_obj.render(str(text), True, color), (int(x), int(y)))
 
-#Text box
-font1 = pygame.font.Font('freesansbold.ttf', 15)
-text1 = font1.render('Angle(in degrees):',True,WHITE,None)
-textRect = text1.get_rect()
-textRect.center = (boundarySpacing+70,50)
-text2 = font1.render('Range of rays(0-250m):',True,WHITE,None)
-text2Rect = text2.get_rect()
-text2Rect.center = (boundarySpacing+90,textRect.centery+50)
-input_box = InputBox(textRect.right+10, boundarySpacing+10, 60, 32)
-input_box2 = InputBox(text2Rect.right+10,80,60,32)
-input_boxes = [input_box,input_box2]
-#Text box for graph edges in x axis
-graphbox1 = font1.render('0 m ',True,WHITE,None)
-graphbox1Rect = graphbox1.get_rect()
-graphbox1Rect.center = (boundarySpacing,size[1]-boundarySpacing+10)
-graphbox2 = font1.render('250 m ',True,WHITE,None)
-graphbox2Rect =graphbox2.get_rect()
-graphbox2Rect.center = (boundarySpacing+((size[0]-2*boundarySpacing)/2),size[1]-boundarySpacing+10)
-graphbox3 = font1.render('500 m',True,WHITE,None)
-graphbox3Rect = graphbox3.get_rect()
-graphbox3Rect.center = ((boundarySpacing+(size[0]-2*boundarySpacing)),size[1]-boundarySpacing+10)
-graphbox6 = font1.render('125 m',True,WHITE,None)
-graphbox6Rect = graphbox6.get_rect()
-graphbox6Rect.center = (boundarySpacing+((size[0]-2*boundarySpacing)/4),size[1]-boundarySpacing+10)
-graphbox7 = font1.render('375 m',True,WHITE,None)
-graphbox7Rect = graphbox7.get_rect()
-graphbox7Rect.center = (boundarySpacing+((size[0]-2*boundarySpacing)*3/4),size[1]-boundarySpacing+10)
-#Text Box for graph in y axis
-graphbox4 = font1.render('250m',True,WHITE,None)
-graphbox4Rect = graphbox4.get_rect()
-graphbox4Rect.center = (boundarySpacing-5,((size[1]-boundarySpacing)/2))
-graphbox5 = font1.render('500m',True,WHITE,None)
-graphbox5Rect = graphbox5.get_rect()
-graphbox5Rect.center = (boundarySpacing-5,boundarySpacing-10)
-graphbox8 = font1.render('125m',True,WHITE,None)
-graphbox8Rect = graphbox8.get_rect()
-graphbox8Rect.center = (boundarySpacing-5,(size[1]-boundarySpacing)*3/4)
-graphbox9 = font1.render('375m',True,WHITE,None)
-graphbox9Rect = graphbox9.get_rect()
-graphbox9Rect.center = (boundarySpacing-5,(size[1]-boundarySpacing)/4)
-#Text box for scale
-scale = font1.render('Length of room in meters',True,WHITE,None)
-scaleRect = scale.get_rect()
-scaleRect.center = (size[0]/2,boundarySpacing-10)
+def distance_point_to_segment(point, a, b):
+    px, py = point
+    ax, ay = a
+    bx, by = b
+    dx, dy = bx - ax, by - ay
+    denom = dx * dx + dy * dy
+    if denom == 0:
+        return math.hypot(px - ax, py - ay)
+    t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / denom))
+    return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
 
+def ray_segment_intersection(origin, end, a, b):
+    """Return the nearest ray/segment intersection point, or None."""
+    x1, y1 = origin
+    x2, y2 = end
+    x3, y3 = a
+    x4, y4 = b
+    denom = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4)
+    if abs(denom) < 1e-9:
+        return None
+    t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / denom
+    u = -((x1 - x2) * (y1 - y3) - (y1 - y2) * (x1 - x3)) / denom
+    if 0.0 < t <= 1.0 and 0.0 <= u <= 1.0:
+        return (x1 + t * (x2 - x1), y1 + t * (y2 - y1))
+    return None
 
+def scan(sensor, angle_step, range_px):
+    hits = []
+    for angle in range(0, 360, angle_step):
+        end = (sensor[0] + range_px * math.cos(math.radians(angle)),
+               sensor[1] + range_px * math.sin(math.radians(angle)))
+        nearest = None
+        nearest_distance = range_px + 1
+        nearest_wall = None
+        for wall_index, wall in enumerate(walls):
+            point = ray_segment_intersection(sensor, end, wall.A, wall.B)
+            if point is None:
+                continue
+            dist = math.hypot(point[0] - sensor[0], point[1] - sensor[1])
+            if dist < nearest_distance:
+                nearest, nearest_distance, nearest_wall = point, dist, wall_index
+        hits.append({
+            "angle": angle,
+            "point": nearest if nearest is not None else end,
+            "distance_px": nearest_distance if nearest is not None else None,
+            "wall_index": nearest_wall,
+            "hit": nearest is not None,
+        })
+    return hits
 
-# Boundaries
-def addBoundaries():
+def draw_button(button):
+    button.draw(surface)
 
-    walls.insert(0, Wall((boundarySpacing, boundarySpacing), (size[0] - boundarySpacing, boundarySpacing)))
-    walls.insert(0, Wall((boundarySpacing, boundarySpacing), (boundarySpacing, size[1] - boundarySpacing)))
-    walls.insert(0, Wall((boundarySpacing, size[1] - boundarySpacing), (size[0] - boundarySpacing, size[1] - boundarySpacing)))
-    walls.insert(0, Wall((size[0] - boundarySpacing, size[1] - boundarySpacing), (size[0] - boundarySpacing, boundarySpacing)))
+def draw_controls():
+    panel_rect = pygame.Rect(max(0, size[0] - 220), 0, min(220, size[0]), 150)
+    pygame.draw.rect(surface, PANEL, panel_rect)
+    reset_button.draw(surface)
+    play_button.draw(surface)
+    return_button.draw(surface)
+    draw_text("Middle-click a wall to select it", 12, size[1] - 42, GREY, font_obj=small_font)
+    draw_text("Left-click twice: draw wall | Right-click: cancel/clear", 12, size[1] - 24, GREY, font_obj=small_font)
 
-addBoundaries()
-#print(walls)
-# Draw Menu
-def drawMenu():
-    # Set color and transparency of the menu box
-    menuSurface.fill(WHITE)
-    menuSurface.set_alpha(126)
+add_boundaries()
+reset_button = Button(size[0] - 205, 12, 88, 28, "Reset", RED)
+play_button = Button(size[0] - 108, 12, 88, 28, "Play", GREEN)
+return_button = Button(size[0] - 205, 49, 185, 28, "Blue return rays: OFF", BLUE)
+angle_label = font.render("Angle step (deg):", True, WHITE)
+range_label = font.render("Max range (m):", True, WHITE)
+angle_box = InputBox(165, 12, 55, 30, "3")
+range_box = InputBox(165, 52, 55, 30, "250")
+input_boxes = [angle_box, range_box]
 
-    # Draw menu box
-    surface.blit(menuSurface, (size[0]-menuSize[0], 0))
-
-    # Draw buttons
-    resetButton.draw(surface)
-    playButton.draw(surface)
-
-
-
-# -------- Main Program Loop -----------
-while carryOn:
-    
-    # --- MAIN EVENT LOOP ---
-    for event in pygame.event.get(): 
-        # If user wants to leave
+running = True
+while running:
+    for event in pygame.event.get():
         if event.type == pygame.QUIT:
-            carryOn = False
-            done = True
-        # User has changed the size of a window
-        if event.type == pygame.VIDEORESIZE:
-            size = (event.w, event.h)
+            running = False
+        elif event.type == pygame.VIDEORESIZE:
+            size = (max(500, event.w), max(420, event.h))
             surface = pygame.display.set_mode(size, pygame.RESIZABLE)
-            
-            # Change boundaries
-            walls = walls[4:]
-            addBoundaries()
+            old_user_walls = walls[4:]
+            walls = []
+            add_boundaries()
+            walls.extend(old_user_walls)
+            reset_button.x = size[0] - 205
+            play_button.x = size[0] - 108
+            return_button.x = size[0] - 205
+            selected_wall = None if selected_wall is not None and selected_wall >= len(walls) else selected_wall
 
-            # Change buttons
-            resetButton.x = size[0]-menuSize[0]+10
-            playButton.x = size[0]-menuSize[0]+10
-            #Change Textbox
-            graphbox1Rect.center = (boundarySpacing, size[1] - boundarySpacing + 10)
-            graphbox2Rect.center = (boundarySpacing + ((size[0] - 2 * boundarySpacing) / 2), size[1] - boundarySpacing + 10)
-            graphbox3Rect.center = ((boundarySpacing + (size[0] - 2 * boundarySpacing)), size[1] - boundarySpacing + 10)
-            graphbox4Rect.center = (boundarySpacing -5, ((size[1] - boundarySpacing) / 2))
-            graphbox5Rect.center = (boundarySpacing - 5, boundarySpacing-10)
-            scaleRect.center = (size[0] / 2, boundarySpacing - 10)
-            graphbox6Rect.center = (boundarySpacing + ((size[0] - 2 * boundarySpacing) / 4), size[1] - boundarySpacing + 10)
-            graphbox7Rect.center = (boundarySpacing + ((size[0] - 2 * boundarySpacing) * 3 / 4), size[1] - boundarySpacing + 10)
-            graphbox8Rect.center = (boundarySpacing - 5, (size[1] - boundarySpacing)* 3/4)
-            graphbox9Rect.center = (boundarySpacing - 5, (size[1] - boundarySpacing) / 4)
         for box in input_boxes:
             box.handle_event(event)
 
-        # User has clicked mouse button
         if event.type == pygame.MOUSEBUTTONUP:
-            pos = pygame.mouse.get_pos()
-            print(pos)
-            if event.button == 1: #Left click
-                # Check if user clicked on one of the buttons
-                if resetButton.clicked(pos):
+            pos = event.pos
+            if event.button == 1:
+                if reset_button.clicked(pos):
                     walls = []
-                    addBoundaries()
-                    for box in input_boxes:
-                        box.update()
-
-                elif playButton.clicked(pos):
-                    # Change status of play button
-                    if play:
-                        playButton.color = GREEN
-                        playButton.text = 'Play'
-                    else:
-                        playButton.color = YELLOW
-                        playButton.text = 'Stop'
-                    
+                    add_boundaries()
+                    selected_wall = None
                     drawing = False
+                elif play_button.clicked(pos):
                     play = not play
-
-                elif not play:# Drawing a wall
-
-
-                    if input_boxes[0].x <= pos[0] <= input_boxes[0].x + input_boxes[0].w and input_boxes[0].y <= pos[1] <= input_boxes[0].y + input_boxes[0].h:
-                            continue
-                    if input_boxes[1].x <= pos[0] <= input_boxes[1].x + input_boxes[1].w and input_boxes[1].y <= pos[1] <= input_boxes[1].y + input_boxes[1].h:
-                            continue
-                    # Check if user is already drawing a wall
-                    if drawing:
-                        # Finish drawing and add a new wall
-                        drawing = False
-                        walls.append(Wall(wall_starting_pos, pos))
-                    else:
-                        # Start drawing
-                        drawing = True
-                        wall_starting_pos = pos
-
-
-
-
-            
-            elif event.button == 3: # Right Click
+                    drawing = False
+                    play_button.text = "Stop" if play else "Play"
+                    play_button.color = YELLOW if play else GREEN
+                elif return_button.clicked(pos):
+                    show_return_rays = not show_return_rays
+                    return_button.text = "Blue return rays: ON" if show_return_rays else "Blue return rays: OFF"
+                elif not play:
+                    # Ignore clicks inside the two text-entry boxes.
+                    if not any(box.rect.collidepoint(pos) for box in input_boxes):
+                        if drawing:
+                            if math.dist(wall_starting_pos, pos) > 3:
+                                walls.append(Wall(wall_starting_pos, pos))
+                            drawing = False
+                        else:
+                            drawing = True
+                            wall_starting_pos = pos
+            elif event.button == 2 and not play:
+                candidates = [(distance_point_to_segment(pos, w.A, w.B), i)
+                              for i, w in enumerate(walls[4:], start=4)]
+                if candidates:
+                    nearest_dist, nearest_index = min(candidates)
+                    if nearest_dist <= SELECT_TOLERANCE:
+                        selected_wall = nearest_index
+            elif event.button == 3:
                 drawing = False
- 
-    # --- GAME LOGIC ---
-    distance = 0
-    point = (0,0)
-    # Calculate new rays
+                selected_wall = None
+
+    # Validate numeric settings; clamp angle step to keep scanning responsive.
+    try:
+        given_angle = max(1, min(90, int(angle_box.text)))
+    except (ValueError, TypeError):
+        given_angle = 3
+    try:
+        max_range_metres = max(1.0, min(250.0, float(range_box.text)))
+    except (ValueError, TypeError):
+        max_range_metres = 250.0
+
+    sensor_pos = pygame.mouse.get_pos()
+    range_px = max_range_metres * ((size[0] - 2 * BOUNDARY_SPACING) / ROOM_WIDTH_METRES)
     if play:
+        rays = scan(sensor_pos, given_angle, range_px)
+    else:
         rays = []
-        l = pygame.display.get_surface().get_width()
-        if input_box.text!='':
-            givenangle = int(input_box.text)
-        if input_box2.text!='':
-            l = int(input_box2.text)
-            l = l*((size[0]-2*boundarySpacing)/500)
-        for angle in range(0, 360, givenangle):
-            # Create a new ray
-            ray = Ray(pygame.mouse.get_pos(), angle,l)
 
-
-            # Check every wall
-            for wall in walls:
-                x1, y1 = ray.start_pos
-                x2, y2 = ray.end_point
-
-                x3, y3 = wall.A
-                x4, y4 = wall.B
-
-                # Magical formula from wikipedia https://en.wikipedia.org/wiki/Line%E2%80%93line_intersection
-                div = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4)
-                if div == 0:
-                    # Parallel
-                    continue
-
-                t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / div
-                u = -((x1 - x2) * (y1 - y3) - (y1 - y2) * (x1 - x3)) / div
-
-                # Check if there is an intersection point
-                if 0.0 < t and u > 0.0 and u < 1:
-                    point = (int(x1 + t * (x2 - x1)), int(y1 + t * (y2 - y1)))
-                    distance = ((point[0] - ray.start_pos[0]) ** 2 + (point[1] - ray.start_pos[1]) ** 2) ** (1 / 2)
-                    d1 = ((ray.end_point[0]-ray.start_pos[0])**2 + (ray.end_point[1]-ray.start_pos[1])**2) ** (1/2)
-                    if d1 > distance:
-                        ray.end_point = point
-
-            rays.append(ray)
-
-
-    # --- DRAWING ---
     surface.fill(BLACK)
-    surface.blit(text1,textRect)
-    surface.blit(text2,text2Rect)
-    surface.blit(graphbox1,graphbox1Rect)
-    surface.blit(graphbox2,graphbox2Rect)
-    surface.blit(graphbox3,graphbox3Rect)
-    surface.blit(graphbox4,graphbox4Rect)
-    surface.blit(graphbox5,graphbox5Rect)
-    surface.blit(graphbox6,graphbox6Rect)
-    surface.blit(scale,scaleRect)
-    surface.blit(graphbox7,graphbox7Rect)
-    surface.blit(graphbox8,graphbox8Rect)
-    surface.blit(graphbox9,graphbox9Rect)
+    draw_text("Angle step (deg):", 12, 18)
+    draw_text("Max range (m):", 12, 58)
     for box in input_boxes:
         box.draw(surface)
-    # Draw currently constructing wall
+
+    # Draw walls; selected target is highlighted in yellow.
+    for index, wall in enumerate(walls):
+        color = YELLOW if index == selected_wall else WHITE
+        thickness = WALL_THICKNESS + (1 if index == selected_wall else 0)
+        pygame.draw.line(surface, color, wall.A, wall.B, thickness)
+
     if drawing:
-        pygame.draw.line(surface, WHITE, wall_starting_pos, pygame.mouse.get_pos(), wall_thicknes)
-    
-    # Draw existing walls
-    for wall in walls:
-        pygame.draw.line(surface, WHITE, wall.A, wall.B, wall_thicknes)
+        pygame.draw.line(surface, GREY, wall_starting_pos, pygame.mouse.get_pos(), WALL_THICKNESS)
 
-    # Draw player and rays
+    selected_measurement = None
     if play:
-        pygame.draw.circle(surface, WHITE, pygame.mouse.get_pos(), 10)
+        pygame.draw.circle(surface, GREEN, sensor_pos, 7)
+        for result in rays:
+            hit_point = result["point"]
+            pygame.draw.line(surface, WHITE, sensor_pos, hit_point, 1)
+            if result["hit"]:
+                # Bright collision marker makes every captured point visible.
+                pygame.draw.circle(surface, RED, (round(hit_point[0]), round(hit_point[1])), HIT_RADIUS)
+                if show_return_rays:
+                    # Visualize the captured return path in blue.
+                    pygame.draw.line(surface, BLUE, hit_point, sensor_pos, 2)
+                if result["wall_index"] == selected_wall:
+                    metres = result["distance_px"] * (ROOM_WIDTH_METRES / (size[0] - 2 * BOUNDARY_SPACING))
+                    if selected_measurement is None or metres < selected_measurement:
+                        selected_measurement = metres
 
-        for ray in rays:
-            pygame.draw.line(surface, WHITE, ray.start_pos, ray.end_point, 1)
+    # Status / target distance readout.
+    status_y = 91
+    if selected_wall is not None:
+        draw_text("Target wall: {}".format(selected_wall - 3), 12, status_y, YELLOW)
+        if play and selected_measurement is not None:
+            draw_text("LiDAR distance: {:.2f} m".format(selected_measurement), 12, status_y + 21, GREEN)
+        elif play:
+            draw_text("Target outside scan/range", 12, status_y + 21, RED)
+        else:
+            draw_text("Press Play to measure", 12, status_y + 21, GREY)
+    else:
+        draw_text("Target: none (middle-click a wall)", 12, status_y, GREY)
 
-    # Draw menu and all buttons
-    drawMenu()
-    #drawMenu2()
-    # --- UPDATE THE SCREEN ---
+    draw_controls()
     pygame.display.flip()
-
     clock.tick(60)
- 
+
 pygame.quit()
