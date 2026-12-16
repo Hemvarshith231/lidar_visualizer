@@ -1,8 +1,6 @@
 # LiDAR Visualizer
 
-An interactive 2-D LiDAR / ray-casting visualizer. The project includes a Python (Pygame) implementation and a browser implementation.
-
-## Python version
+An interactive 2-D LiDAR / ray-casting visualizer. The project includes a Python (Pygame)
 
 ### Requirements
 - Python 3.5+
