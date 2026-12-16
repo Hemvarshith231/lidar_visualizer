@@ -57,7 +57,9 @@ def add_boundaries():
         Wall((right, bottom), (right, top)),
     ])
 
-def draw_text(text, x, y, color=WHITE, target=surface, font_obj=font):
+def draw_text(text, x, y, color=WHITE, target=None, font_obj=font):
+    if target is None:
+        target = surface
     target.blit(font_obj.render(str(text), True, color), (int(x), int(y)))
 
 def distance_point_to_segment(point, a, b):
