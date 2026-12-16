@@ -1,58 +1,29 @@
-# lidar_visualizer
-a tool to visualize or simulate lidar.There are two ways to run this visualizer.One way is python and the other next is web browser.
-# PYTHON WAY:
-## Requirements
-- `python 3.5+`
-- pygame `pip install pygame`
+# LiDAR Visualizer
 
-## Usage
-- Run `python3 main.py` in script directory
+An interactive 2-D LiDAR / ray-casting visualizer. The project includes a Python (Pygame) implementation and a browser implementation.
 
-## Showcase
+## Python version
 
-#### Building walls
-To build a wall you have to press left mouse button to set starting position for a wall, select ending point and press left mouse button again. To cancel drawing a wall press right mouse button. **You can't draw walls while playing**
+### Requirements
+- Python 3.5+
+- Pygame: `python3 -m pip install pygame`
 
-#### Playing
-Press Play button in upper-right corner and move your mouse around to change a location of the source of light.
+### Run
+From the `Python` directory:
 
+```bash
+python3 main.py
+```
 
-You can stop the game and add more walls if you want.
-#### Typing Angles
-To add angle to your ray you must press the green box beside the angle(in degrees) and box will turn white. After typing(angle between 0 to 360), __Press Enter or Keypad Enter__. If angle is written in string or in float the box will not accept the angle.
-<img src='images/Rays.png'>
+### Controls
+- **Draw a wall:** while scanning is stopped, left-click once to set the start and left-click again to set the end. Right-click cancels drawing.
+- **Select a target:** middle-click near a user-created wall. The selected wall is highlighted yellow.
+- **Measure distance:** press Play. The live LiDAR distance to the selected wall is displayed in metres, based on the simulated scan's first intersection with that wall.
+- **Show captured/return rays:** use the blue return-rays toggle. Outbound scan rays are white, captured return paths are blue, and collision points are red.
+- **Move the sensor:** while playing, move the mouse.
+- **Reset:** clears user-created walls and the selected target.
 
-#### Range of rays
-To add length of rays you should press the green box beside the range of rays(in metres) and box will turn white.After typing(length between 0 to 250m),__Press Enter or Keypad Enter__. If length is written in string or in float the box will not accept the length.
-<img src='images/Rays1.png'>
+The distance is a simulated 2-D line-of-sight range, not a measurement from physical LiDAR hardware. The scale maps the room width to 500 metres, matching the original visualizer's graph convention.
 
-#### Reset
-If you want to reset the map just press Reset Button
-
-_Original Code can be found on this https://github.com/kubapilch/Ray-Tracing_
-# THROUGH WEB:
-  ## Requirements
-  -   `BROWSER`
-  ##  Usage
-  -  run `index.html` on your browser.
-  
-  ## Showcase
-  
-  ### Building Walls
-  To build a wall you have to touch and press left mouse button till you reach the end point and then leave it.
-   **You can't draw walls while playing.**
-   
-   <image src='images/walls.png'>
- 
- ### Angles
- To add angle tyoe in the input box given on the upper side of the screen.
- 
- <image src='images/angle.png'>
- 
- ### Range of rays
- To add range of rays type in the inout box given on the upper right of the screen.
- 
- <image src='images/range.png'>
-  
-  
-    
+## Browser version
+Open `index.html` in a browser. The additions in this update apply to the Python version.
