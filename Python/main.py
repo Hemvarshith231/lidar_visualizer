@@ -124,7 +124,7 @@ def draw_button(button):
     button.draw(surface)
 
 def draw_controls():
-    panel_rect = pygame.Rect(max(0, size[0] - 220), 0, min(220, size[0]), 150)
+    panel_rect = pygame.Rect(max(0, size[0] - 220), 0, min(220, size[0]), 190)
     pygame.draw.rect(surface, PANEL, panel_rect)
     reset_button.draw(surface)
     play_button.draw(surface)
@@ -137,7 +137,7 @@ add_boundaries()
 reset_button = Button(size[0] - 205, 12, 88, 28, "Reset", RED)
 play_button = Button(size[0] - 108, 12, 88, 28, "Play", GREEN)
 return_button = Button(size[0] - 205, 49, 185, 28, "Captured rays: OFF", BLUE)
-outer_walls_button = Button(size[0] - 205, 86, 185, 28, "Outer walls: ON", GREY)
+outer_walls_button = Button(size[0] - 205, 123, 185, 32, "Outer walls: ON", GREY)
 angle_label = font.render("Angle step (deg):", True, WHITE)
 range_label = font.render("Max range (m):", True, WHITE)
 angle_box = InputBox(165, 12, 55, 30, "3")
