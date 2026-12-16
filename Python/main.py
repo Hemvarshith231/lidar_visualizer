@@ -172,7 +172,7 @@ while running:
                     # Ignore clicks inside the two text-entry boxes.
                     if not any(box.rect.collidepoint(pos) for box in input_boxes):
                         if drawing:
-                            if math.dist(wall_starting_pos, pos) > 3:
+                            if math.hypot(wall_starting_pos[0] - pos[0], wall_starting_pos[1] - pos[1]) > 3:
                                 walls.append(Wall(wall_starting_pos, pos))
                             drawing = False
                         else:
