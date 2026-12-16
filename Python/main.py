@@ -1,13 +1,3 @@
-#!/usr/bin/env python3
-"""Interactive 2-D LiDAR / ray-casting visualizer.
-
-Controls:
-  Left click twice: draw a wall (while stopped).
-  Middle click near a wall: select it as the range-measurement target.
-  Right click: cancel wall drawing / clear target.
-  Play: start/stop scanning; move the mouse to move the sensor.
-  Captured rays toggle: show the return path from each hit to the sensor.
-"""
 import math
 import pygame
 from classes import Wall, Button, InputBox
