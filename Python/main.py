@@ -42,6 +42,7 @@ drawing = False
 wall_starting_pos = (0, 0)
 play = False
 show_return_rays = False
+show_outer_walls = True
 selected_wall = None
 given_angle = 3
 max_range_metres = 250.0
@@ -102,6 +103,8 @@ def scan(sensor, angle_step, range_px):
         nearest_distance = range_px + 1
         nearest_wall = None
         for wall_index, wall in enumerate(walls):
+            if wall_index < 4 and not show_outer_walls:
+                continue
             point = ray_segment_intersection(sensor, end, wall.A, wall.B)
             if point is None:
                 continue
@@ -126,6 +129,7 @@ def draw_controls():
     reset_button.draw(surface)
     play_button.draw(surface)
     return_button.draw(surface)
+    outer_walls_button.draw(surface)
     draw_text("Middle-click a wall to select it", 12, size[1] - 42, GREY, font_obj=small_font)
     draw_text("Left-click twice: draw wall | Right-click: cancel/clear", 12, size[1] - 24, GREY, font_obj=small_font)
 
@@ -133,6 +137,7 @@ add_boundaries()
 reset_button = Button(size[0] - 205, 12, 88, 28, "Reset", RED)
 play_button = Button(size[0] - 108, 12, 88, 28, "Play", GREEN)
 return_button = Button(size[0] - 205, 49, 185, 28, "Captured rays: OFF", BLUE)
+outer_walls_button = Button(size[0] - 205, 86, 185, 28, "Outer walls: ON", GREY)
 angle_label = font.render("Angle step (deg):", True, WHITE)
 range_label = font.render("Max range (m):", True, WHITE)
 angle_box = InputBox(165, 12, 55, 30, "3")
@@ -154,6 +159,7 @@ while running:
             reset_button.x = size[0] - 205
             play_button.x = size[0] - 108
             return_button.x = size[0] - 205
+            outer_walls_button.x = size[0] - 205
             selected_wall = None if selected_wall is not None and selected_wall >= len(walls) else selected_wall
 
         for box in input_boxes:
@@ -175,6 +181,9 @@ while running:
                 elif return_button.clicked(pos):
                     show_return_rays = not show_return_rays
                     return_button.text = "Captured rays: ON" if show_return_rays else "Captured rays: OFF"
+                elif outer_walls_button.clicked(pos):
+                    show_outer_walls = not show_outer_walls
+                    outer_walls_button.text = "Outer walls: ON" if show_outer_walls else "Outer walls: OFF"
                 elif not play:
                     # Ignore clicks inside the two text-entry boxes.
                     if not any(box.rect.collidepoint(pos) for box in input_boxes):
@@ -221,6 +230,8 @@ while running:
 
     # Draw walls; selected target is highlighted in yellow.
     for index, wall in enumerate(walls):
+        if index < 4 and not show_outer_walls:
+            continue
         color = YELLOW if index == selected_wall else WHITE
         thickness = WALL_THICKNESS + (1 if index == selected_wall else 0)
         pygame.draw.line(surface, color, wall.A, wall.B, thickness)
