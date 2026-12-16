@@ -19,7 +19,7 @@ python3 main.py
 - **Draw a wall:** while scanning is stopped, left-click once to set the start and left-click again to set the end. Right-click cancels drawing.
 - **Select a target:** middle-click near a user-created wall. The selected wall is highlighted yellow.
 - **Measure distance:** press Play. The live LiDAR distance to the selected wall is displayed in metres, based on the simulated scan's first intersection with that wall.
-- **Show captured/return rays:** use the blue return-rays toggle. Outbound scan rays are white, captured return paths are blue, and collision points are red.
+- **Show captured rays:** use the **Captured rays** toggle to show blue return paths from collision points back to the sensor. Outbound scan rays transition from white to red as they approach an obstacle, and collision points are highlighted red.
 - **Move the sensor:** while playing, move the mouse.
 - **Reset:** clears user-created walls and the selected target.
 
