@@ -20,6 +20,7 @@ python3 main.py
 - **Select a target:** middle-click near a user-created wall. The selected wall is highlighted yellow.
 - **Measure distance:** press Play. The live LiDAR distance to the selected wall is displayed in metres, based on the simulated scan's first intersection with that wall.
 - **Show captured rays:** use the **Captured rays** toggle to show blue return paths from collision points back to the sensor. Outbound scan rays transition from white to red as they approach an obstacle, and collision points are highlighted red.
+- **Toggle outer walls:** use the **Outer walls** toggle to show or hide the four room boundary walls. When hidden, the LiDAR scan also ignores those boundaries.
 - **Move the sensor:** while playing, move the mouse.
 - **Reset:** clears user-created walls and the selected target.
 
